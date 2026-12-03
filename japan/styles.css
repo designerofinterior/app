@@ -18,7 +18,7 @@ button{font-family:var(--body)}
 button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--pine);outline-offset:2px}
 
 .hero{padding-block:4px 18px}
-.banner{display:block;width:100%;aspect-ratio:5/2;object-fit:cover}
+.banner{display:block;width:100%;height:auto}
 
 
 .sub{color:var(--muted);margin-top:6px;font-size:14px}
