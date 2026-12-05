@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Атмосфера тишины · дома из Threads</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+html,body{margin:0;height:100%;background:#070c11;font-family:Inter,system-ui,sans-serif;color:#f0e6cf;overflow:hidden}
+#map{position:absolute;inset:0;background:#070c11}
+.leaflet-container{background:#070c11;font-family:inherit}
+.top{position:absolute;z-index:1000;left:0;right:0;top:0;padding:14px 14px 22px;background:linear-gradient(#0a110fee 55%,#0a110f00);pointer-events:none}
+.top h1{margin:0;font:600 26px/1.1 'Cormorant Garamond',Georgia,serif;color:#f3e6c8}
+.top p{margin:3px 0 10px;font-size:12.5px;color:#a8a28f}
+.chips{display:flex;gap:6px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+.chips button{flex:none;font:500 12.5px Inter,system-ui;padding:6px 11px;border-radius:20px;background:#1f2d28cc;color:#d9cfb5;border:1px solid #34463f;cursor:pointer}
+.chips button.on{background:#ffcf7a;color:#1b1a12;border-color:#ffcf7a}
+.chips button[disabled]{opacity:.45;cursor:default}
+/* города и деревни */
+.tw{white-space:nowrap;pointer-events:none}
+.tw i{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:#ffe7b5;box-shadow:0 0 6px 2px #ffcf7a88}
+.tw span{position:absolute;left:6px;top:-6px;font:600 9.1px 'Cormorant Garamond',Georgia,serif;color:#efe3c6;text-shadow:0 0 3px #0a110f,0 0 3px #0a110f}
+.tw.r5 i{width:6px;height:6px;left:-3px;top:-3px;box-shadow:0 0 30px 16px #f6d9a044}.tw.r5 span{font-size:11.2px}
+.tw.r2 i,.tw.r1 i{width:2.5px;height:2.5px;left:-1px;top:-1px;background:#f2cf8e;box-shadow:0 0 4px 1px #ffcf7a55}
+.tw.r2 span,.tw.r1 span{font:400 7.35px Inter,system-ui;color:#b9b09a;top:-5px}
+#map:not(.z2) .tw.r1 i{display:none}
+/* дома */
+.hs{position:relative}
+.hs .g{position:absolute;left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;background:radial-gradient(#ffd27a99,#ffb34733 45%,#ffb34700 70%);pointer-events:none;opacity:.8}
+.hs .c{position:absolute;left:-17px;top:-17px;width:34px;height:34px;border-radius:50%;border:2.5px solid #ffcf7a;background:#2a2418 center/cover;box-sizing:border-box;cursor:pointer;transition:transform .2s}
+/* мои места: золотое сияние, круг ×1.5, золотой 3D-значок % */
+.hs.mine{z-index:5}
+.hs.mine .g{left:-80px;top:-80px;width:160px;height:160px;background:radial-gradient(#ffe9a0cc,#f5c04288 30%,#e0a12633 55%,#e0a12600 72%);animation:pulse 3.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.85;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}}
+.hs.mine .c{left:-25.5px;top:-25.5px;width:51px;height:51px;border:3.5px solid #f2c14e;box-shadow:0 0 0 1.5px #7a4e08,0 0 0 4.5px #ffe58a,0 0 0 6px #b7801c,0 0 26px 8px #ffcf5aaa,inset 0 0 0 1px #fff3c4}
+.hs .pct{position:absolute;left:14px;top:-46px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 17px/1 Inter,system-ui;color:#6b4306;
+  transform:perspective(60px) rotateX(14deg);border:1.5px solid #fff0b3;
+  background:radial-gradient(circle at 32% 28%,#fffbe3 0,#ffe58a 22%,#f5c037 48%,#d8961c 72%,#9c650b 100%);
+  box-shadow:0 1px 0 #c98a17,0 2px 0 #b27712,0 3px 0 #9c650b,0 4px 0 #85550a,0 5px 0 #6e4508,0 9px 12px #000a,inset 0 -3px 4px #9c650b99,inset 0 3px 3px #fffbe6;
+  text-shadow:0 1px 0 #ffeeb0,0 -1px 0 #8a5a0a;pointer-events:none}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btns a{flex:1;min-width:0;text-align:center;text-decoration:none;font:600 13.5px Inter,system-ui;padding:10px 8px;border-radius:14px}
+.btns a.gold{color:#3a2604;background:linear-gradient(#ffe58a,#e0a526);box-shadow:0 2px 0 #9c650b}
+.btns a.tg{color:#f0e6cf;background:#2a3934;border:1px solid #3d5049}
+.hs.mine b{top:31px;color:#ffe9a0;font-size:12.5px}
+.hs.dot .c{left:-6px;top:-6px;width:12px;height:12px;border:0;background:#ffcf7a}
+.hs.sel .c{box-shadow:0 0 0 3px #fff,0 0 14px 4px #ffffffaa}
+.hs.mine.sel .c{box-shadow:0 0 0 1.5px #7a4e08,0 0 0 4.5px #ffe58a,0 0 0 6px #b7801c,0 0 0 9px #fff8,0 0 30px 10px #ffcf5acc}
+.hs b{position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 11.5px Inter,system-ui;color:#ffe2a8;text-shadow:0 0 3px #0a110f,0 0 3px #0a110f,0 0 3px #0a110f;display:none;pointer-events:none}
+#map.z2 .hs b{display:block}
+/* карточка */
+.sheet{position:absolute;z-index:1000;left:8px;right:8px;bottom:8px;max-width:520px;margin:0 auto;border-radius:22px;padding:8px 14px 14px;background:#1a2622f2;border:1px solid #2d3d37;transform:translateY(120%);transition:transform .3s}
+.sheet.open{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;margin:0 auto 10px;background:#f0e6cf40}
+.row{display:flex;gap:12px}.row .ph{flex:none;width:92px;height:92px;border-radius:16px;background:#2a3934 center/cover}
+.row b{display:block;font-size:18px;margin-bottom:3px}.row em{display:block;font-style:normal;font-size:12.5px;color:#f0e6cfb0}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.tags i{font-style:normal;font-size:11.5px;padding:3px 8px;border-radius:10px;background:#2a3934;color:#ffd99a}
+.price{font-size:13.5px;margin-top:10px;color:#ffe2a8}
+.q{font-size:13px;margin-top:8px;font-style:italic;color:#f0e6cfd0}.q span{font-style:normal;color:#f0e6cf80;font-size:12px}
+.acc{font-size:12px;margin-top:8px;color:#f0e6cf80}
+.close{position:absolute;right:12px;top:10px;background:none;border:0;color:#f0e6cf80;font-size:20px;cursor:pointer}
+.leaflet-control-attribution{background:#0a110fb0!important;color:#7d8c84!important;font-size:9px}.leaflet-control-attribution a{color:#a8a28f!important}
+.leaflet-control-zoom{display:none}
+.poi i{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:13px;background:#1f2d28e6;border:1px solid #5d7a6e;box-shadow:0 2px 6px #0008;cursor:pointer}
+.poi.ski i{border-color:#9cc3d6;background:#1c2a33e6}.poi.horse i{border-color:#c9a27a}.poi.shop i{left:-9px;top:-9px;width:18px;height:18px;font-size:10px;border-color:#6d7d74;opacity:.9}
+.poi span{position:absolute;left:15px;top:-7px;white-space:nowrap;font:500 10.5px Inter,system-ui;color:#cfe3ea;text-shadow:0 0 3px #0a110f,0 0 3px #0a110f;display:none;pointer-events:none}
+.poi.horse span{color:#ecd3b5}.poi.shop span{color:#b9c4bd}
+#map.z3 .poi.ski span,#map.z3 .poi.horse span,#map.z4 .poi.shop span{display:block}
+.near{font-size:12.5px;margin-top:8px;color:#cfe3ea}
+.poi.sight i{border-color:#ffd99a;background:#2a2418e6;font-size:14px}.poi.sight span{color:#ffe2a8;font-weight:600}
+#map.z2 .poi.sight span{display:block}
+.poiph{display:grid;place-items:center;font-size:40px}
+#map:not(.z2) .poi i{transform:scale(.6);opacity:.7;box-shadow:none}
+</style></head><body>
+<div id="map"></div>
+<div class="top"><h1>Атмосфера тишины</h1><p>Дома под Петербургом, которые советуют гости в Threads</p>
+<div class="chips"><button class="on">🏡 Дома</button><button data-l="sight">🏞 Красивые места</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button disabled>🏍 Снегоходы</button></div></div>
+<div class="sheet" id="sheet"><button class="close" onclick="closeSheet()">×</button><div class="grab"></div><div id="sc"></div></div>
+<script src="https://telegram.org/js/telegram-web-app.js"></script><script src="leaflet.js"></script><script src="data.js"></script>
+<script>
+// внутри Telegram: развернуть на весь экран, ссылки открывать средствами Telegram
+const TG = window.Telegram && Telegram.WebApp; if (TG && TG.initData) { TG.ready(); TG.expand(); document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a || !/^https?:/.test(a.href)) return; e.preventDefault(); a.href.startsWith('https://t.me/') ? TG.openTelegramLink(a.href) : TG.openLink(a.href); }); }
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0.25, attributionControl: true, maxBounds: L.latLngBounds(BOUNDS).pad(0.1), preferCanvas: true });
+map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap · Copernicus DEM');
+L.tileLayer('tiles/{z}/{x}/{y}.jpg', { minZoom: 0, maxZoom: 6, maxNativeZoom: 4, bounds: BOUNDS, noWrap: true, attribution: '' }).addTo(map);
+const ren = L.canvas({ padding: 0.3 });
+const style = [{ color: '#e0a456', weight: 1.8, opacity: .85 }, { color: '#c9914b', weight: 1.4, opacity: .8 }, { color: '#a98048', weight: 1, opacity: .7 }, { color: '#8a7048', weight: .7, opacity: .6 }, { color: '#6d6048', weight: .5, opacity: .5 }];
+const roadLayers = ROADS.map((ls, i) => L.polyline(ls.map(f => { const a = []; for (let j = 0; j < f.length; j += 2) a.push([f[j], f[j + 1]]); return a; }), { ...style[i], renderer: ren, interactive: false, lineCap: 'round' }));
+roadLayers.slice(0, 4).forEach(l => l.addTo(map));
+const townM = TOWNS.map(([a, b, n, r]) => ({ r, n, m: L.marker([a, b], { icon: L.divIcon({ className: 'tw r' + r, html: `<i></i><span>${n}</span>`, iconSize: [0, 0] }), interactive: false, keyboard: false }).addTo(map) }));
+// подписи без наложений: крупные первыми
+function declutter() { const z = map.getZoom(), boxes = HOUSES.map(h => { const p = map.latLngToContainerPoint(h.p), r = h.mine ? 27 : 18; return [p.x - r, p.y - r, p.x + r, p.y + r + (z >= 3 ? 14 : 0)]; }).concat(HOUSES.filter(h => h.mine).map(h => { const p = map.latLngToContainerPoint(h.p); return [p.x + 12, p.y - 48, p.x + 48, p.y - 12]; })); for (const t of townM) { const sp = t.m._icon && t.m._icon.querySelector('span'); if (!sp) continue; const vis = t.r >= 4 || (t.r === 2 && z >= 3.25) || (t.r === 1 && z >= 4.25); if (!vis) { sp.style.visibility = 'hidden'; continue; } const p = map.latLngToContainerPoint(t.m.getLatLng()); const w = t.n.length * (t.r >= 4 ? 5.25 : 4.2) + 8, bx = [p.x, p.y - 7, p.x + w, p.y + 7]; const hit = boxes.some(o => !(bx[2] < o[0] || bx[0] > o[2] || bx[3] < o[1] || bx[1] > o[3])); sp.style.visibility = hit ? 'hidden' : 'visible'; if (!hit) boxes.push(bx); } }
+// активности: склоны, конюшни (всегда), магазины (только вблизи)
+POI.sight = SIGHTS;
+const POI_ICON = { sight: '🏞', ski: '⛷', horse: '🐴', shop: '🛒' }, POI_NAME = { sight: 'Красивое место', ski: 'Склон', horse: 'Конюшня', shop: 'Магазин' };
+const poiLayers = {};
+for (const k in POI) {
+  poiLayers[k] = L.layerGroup(POI[k].map(([a, b, n, d]) => L.marker([a, b], { icon: L.divIcon({ className: 'poi ' + k, html: `<i>${POI_ICON[k]}</i><span>${n}</span>`, iconSize: [0, 0] }), keyboard: false })
+    .on('click', () => openPoi(k, n, [a, b], d))));
+  
+}
+const poiOn = { sight: false, ski: false, horse: false, shop: false };
+function syncPoi() { const z = map.getZoom(); for (const k in poiLayers) { const want = poiOn[k] && (k !== 'shop' || z >= 3.75); if (want && !map.hasLayer(poiLayers[k])) poiLayers[k].addTo(map); if (!want && map.hasLayer(poiLayers[k])) map.removeLayer(poiLayers[k]); } }
+document.querySelectorAll('.chips button[data-l]').forEach(b => b.onclick = () => { const k = b.dataset.l; poiOn[k] = !poiOn[k]; b.classList.toggle('on', poiOn[k]); syncPoi(); });
+map.on('zoomend', syncPoi);
+function openPoi(k, n, p, d) {
+  if (selected) selected._icon.classList.remove('sel'); selected = null;
+  document.getElementById('sc').innerHTML = `<div class="row"><div class="ph poiph">${POI_ICON[k]}</div><div><b>${n}</b><em>${d || POI_NAME[k] + ' · OpenStreetMap'}</em></div></div>`;
+  document.getElementById('sheet').classList.add('open');
+}
+let selected = null;
+HOUSES.forEach(h => {
+  const el = L.divIcon({ className: 'hs' + (h.mine ? ' mine' : '') + (h.img ? '' : ' dot'), html: `<div class="g"></div><div class="c" style="${h.img ? `background-image:url('${h.img}')` : ''}"></div>${h.mine ? '<div class="pct">%</div>' : ''}<b>${h.n}</b>`, iconSize: [0, 0] });
+  const m = L.marker(h.p, { icon: el, riseOnHover: true, zIndexOffset: h.mine ? 2000 : 1000 }).addTo(map);
+  m.on('click', () => open(h, m));
+});
+function open(h, m) {
+  if (selected) selected._icon.classList.remove('sel'); selected = m; m._icon.classList.add('sel');
+  document.getElementById('sc').innerHTML = `<div class="row"><div class="ph" style="${h.img ? `background-image:url('${h.img}')` : ''}"></div><div><b>${h.n}</b><em>${h.where}${h.approx ? ' · точка примерная' : ''}</em>
+  <div class="tags">${h.tags.map(t => `<i>${t}</i>`).join('')}</div></div></div>${h.price ? `<div class="price">${h.price}</div>` : ''}
+  ${h.quote ? `<div class="q">«${h.quote}» ${h.who ? `<span>— ${h.who}</span>` : ''}</div>` : ''}${h.near ? `<div class="near">${h.near}</div>` : ''}${h.acc ? `<div class="btns"><a class="tg" href="https://www.threads.com/@${h.acc}" target="_blank">Открыть в Threads · @${h.acc}</a></div>` : ''}${h.mine ? `<div class="acc">✦ Моё место — снимал сам</div><div class="btns"><a class="tg" href="${h.bot}" target="_blank">Забронировать</a><a class="tg" href="${h.video}" target="_blank">▶ Видео обзор</a></div><div class="btns"><a class="gold" href="https://t.me/atmosferatishiny" target="_blank">% Горящие даты — в Telegram «Атмосфера тишины»</a></div>` : ''}`;
+  document.getElementById('sheet').classList.add('open');
+  map.flyTo(h.p, Math.max(map.getZoom(), 3), { duration: .6 });
+}
+function closeSheet() { document.getElementById('sheet').classList.remove('open'); if (selected) selected._icon.classList.remove('sel'); selected = null; }
+const zc = () => { const z = map.getZoom(), c = document.getElementById('map'); c.classList.toggle('z2', z >= 2.25); c.classList.toggle('z3', z >= 3.25); c.classList.toggle('z4', z >= 4.25);
+  if (z >= 3 && !map.hasLayer(roadLayers[4])) roadLayers[4].addTo(map); if (z < 3 && map.hasLayer(roadLayers[4])) map.removeLayer(roadLayers[4]); };
+map.on('zoomend', zc); map.on('zoomend moveend', declutter);
+map.fitBounds(L.latLngBounds(HOUSES.map(h => h.p)).pad(0.08)); zc(); declutter();
+if (location.hash.length > 1) { const [n, z] = decodeURIComponent(location.hash.slice(1)).split('@'); const t = HOUSES.find(x => x.n === n); if (t) { map.setView(t.p, +z || 3); const mk = Object.values(map._layers).find(l => l.getLatLng && l.options.icon && l.options.icon.options.className.startsWith('hs') && l.getLatLng().equals(L.latLng(t.p))); if (mk) open(t, mk); } }
+</script></body></html>
