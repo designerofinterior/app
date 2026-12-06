@@ -78,7 +78,8 @@ html,body{margin:0;height:100%;background:#070c11;font-family:Inter,system-ui,sa
 <script>
 // внутри Telegram: развернуть на весь экран, ссылки открывать средствами Telegram
 const TG = window.Telegram && Telegram.WebApp; if (TG && TG.initData) { TG.ready(); TG.expand(); document.addEventListener('click', e => { const a = e.target.closest('a[href]'); if (!a || !/^https?:/.test(a.href)) return; e.preventDefault(); a.href.startsWith('https://t.me/') ? TG.openTelegramLink(a.href) : TG.openLink(a.href); }); }
-const map = L.map('map', { crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0.25, attributionControl: true, maxBounds: L.latLngBounds(BOUNDS).pad(0.1), preferCanvas: true });
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: 0, maxZoom: 6, zoomSnap: 0.25, attributionControl: true, maxBounds: BOUNDS, maxBoundsViscosity: 1, preferCanvas: true })
+const fitMin = () => { const full = map.getBoundsZoom(BOUNDS, true), all = map.getBoundsZoom(L.latLngBounds(HOUSES.map(h => h.p)).pad(0.05)); map.setMinZoom(full - all > 0.5 ? all : full) }; map.whenReady(fitMin); map.on("resize", fitMin);
 map.attributionControl.setPrefix(false).addAttribution('© OpenStreetMap · Copernicus DEM');
 L.tileLayer('tiles/{z}/{x}/{y}.jpg', { minZoom: 0, maxZoom: 6, maxNativeZoom: 4, bounds: BOUNDS, noWrap: true, attribution: '' }).addTo(map);
 const ren = L.canvas({ padding: 0.3 });
