@@ -69,10 +69,25 @@ html,body{margin:0;height:100%;background:#070c11;font-family:Inter,system-ui,sa
 #map.z2 .poi.sight span{display:block}
 .poiph{display:grid;place-items:center;font-size:40px}
 #map:not(.z2) .poi i{transform:scale(.6);opacity:.7;box-shadow:none}
+/* подписка на канал */
+.subbtn{position:absolute;right:12px;top:14px;pointer-events:auto;text-decoration:none;font:600 12.5px Inter,system-ui;padding:7px 12px;border-radius:20px;color:#3a2604;background:linear-gradient(#ffe58a,#e0a526);box-shadow:0 2px 0 #9c650b,0 0 14px #ffcf5a55}
+.top h1{padding-right:120px}
+.sub{position:absolute;z-index:1001;left:8px;right:8px;bottom:8px;max-width:520px;margin:0 auto;border-radius:22px;padding:16px 16px 14px;background:#1f2a24f7;border:1px solid #e0a52666;box-shadow:0 0 30px #ffcf5a22;transform:translateY(130%);transition:transform .35s}
+.sub.open{transform:none}
+.sub b{display:block;font:600 21px/1.2 'Cormorant Garamond',Georgia,serif;color:#f3e6c8}
+.sub p{margin:6px 0 0;font-size:13.5px;line-height:1.4;color:#f0e6cfc0}
+.sub .btns a.later{color:#f0e6cf99;background:none;border:1px solid #3d5049}
+/* бани: медно-розовые кружки */
+.hs.bn .g{background:radial-gradient(#ff9e7a88,#ff7a5a33 45%,#ff7a5a00 70%)}
+.hs.bn .c{border-color:#ffab85;background-color:#3a2420}
+.hs.bn .c.em{display:grid;place-items:center;font-size:17px}
+.hs.bn b{color:#ffd0b8}
+.chips button#bnchip.on{background:#ffab85;border-color:#ffab85;color:#2a140c}
 </style></head><body>
 <div id="map"></div>
-<div class="top"><h1>Атмосфера тишины</h1><p>Дома под Петербургом, которые советуют гости в Threads</p>
-<div class="chips"><button class="on">🏡 Дома</button><button data-l="sight">🏞 Красивые места</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button disabled>🏍 Снегоходы</button></div></div>
+<div class="top"><a class="subbtn" href="https://t.me/atmosferatishiny" target="_blank">🔔 Подписаться</a><h1>Атмосфера тишины</h1><p>Дома под Петербургом, которые советуют гости в Threads</p>
+<div class="chips"><button class="on">🏡 Дома</button><button id="bnchip">♨ Бани</button><button data-l="sight">🏞 Красивые места</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button disabled>🏍 Снегоходы</button></div></div>
+<div class="sub" id="sub"><b>Понравилась карта?</b><p>Подпишитесь, чтобы не потерять её. В канале — новые дома на карте и свободные даты со скидкой.</p><div class="btns"><a class="gold" href="https://t.me/atmosferatishiny" target="_blank" onclick="subDone()">🔔 Подписаться</a><a class="later" href="#" onclick="event.preventDefault();event.stopPropagation();subDone()">Позже</a></div></div>
 <div class="sheet" id="sheet"><button class="close" onclick="closeSheet()">×</button><div class="grab"></div><div id="sc"></div></div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script><script src="leaflet.js"></script><script src="data.js"></script>
 <script>
@@ -113,18 +128,42 @@ HOUSES.forEach(h => {
   const m = L.marker(h.p, { icon: el, riseOnHover: true, zIndexOffset: h.mine ? 2000 : 1000 }).addTo(map);
   m.on('click', () => open(h, m));
 });
+const seen = new Set(); let subShown = (() => { try { return localStorage.getItem('subAsked') === '1' } catch (e) { return false } })();
+function subDone() { document.getElementById('sub').classList.remove('open'); subShown = true; try { localStorage.setItem('subAsked', '1') } catch (e) {} }
+// окошко подписки: один раз — после закрытия карточки, если посмотрел 2 дома, или на 3-м доме
+function maybeSub(delay = 350) { if (subShown || seen.size < 2) return; subShown = true; try { localStorage.setItem('subAsked', '1') } catch (e) {} setTimeout(() => document.getElementById('sub').classList.add('open'), delay); }
+// бани — отдельный слой
+const baniLayer = L.layerGroup(BANI.map(h => { const m = L.marker(h.p, { icon: L.divIcon({ className: 'hs bn', html: `<div class="g"></div><div class="c${h.img ? '' : ' em'}" style="${h.img ? `background-image:url('${h.img}')` : ''}">${h.img ? '' : '♨'}</div><b>${h.n}</b>`, iconSize: [0, 0] }), riseOnHover: true, zIndexOffset: 1500 }); m.on('click', () => open(h, m)); return m; }));
+// подписи бань без наложений: прячем ту, что налезает на уже показанную
+function declutterBani() { if (!map.hasLayer(baniLayer)) return; const shown = [];
+  for (const m of baniLayer.getLayers()) { const b = m._icon && m._icon.querySelector('b'); if (!b) continue; b.style.visibility = ''; const r = b.getBoundingClientRect(); if (!r.width) continue;
+    const hit = shown.some(o => r.left < o.right + 4 && r.right > o.left - 4 && r.top < o.bottom + 2 && r.bottom > o.top - 2); if (hit) b.style.visibility = 'hidden'; else shown.push(r); } }
+map.on('zoomend moveend', () => setTimeout(declutterBani, 0));
+function setBani(on) { const c = document.getElementById('bnchip'); if (c) c.classList.toggle('on', on); on ? baniLayer.addTo(map) : map.removeLayer(baniLayer); setTimeout(declutterBani, 50); }
+document.getElementById('bnchip').onclick = () => setBani(!map.hasLayer(baniLayer));
 function open(h, m) {
+  seen.add(h.n); if (seen.size >= 3) maybeSub(1800);
   if (selected) selected._icon.classList.remove('sel'); selected = m; m._icon.classList.add('sel');
-  document.getElementById('sc').innerHTML = `<div class="row"><div class="ph" style="${h.img ? `background-image:url('${h.img}')` : ''}"></div><div><b>${h.n}</b><em>${h.where}${h.approx ? ' · точка примерная' : ''}</em>
+  document.getElementById('sc').innerHTML = `<div class="row"><div class="ph${!h.img && BANI.includes(h) ? ' poiph' : ''}" style="${h.img ? `background-image:url('${h.img}')` : ''}">${!h.img && BANI.includes(h) ? '♨' : ''}</div><div><b>${h.n}</b><em>${h.where}${h.approx ? ' · точка примерная' : ''}</em>
   <div class="tags">${h.tags.map(t => `<i>${t}</i>`).join('')}</div></div></div>${h.price ? `<div class="price">${h.price}</div>` : ''}
   ${h.quote ? `<div class="q">«${h.quote}» ${h.who ? `<span>— ${h.who}</span>` : ''}</div>` : ''}${h.near ? `<div class="near">${h.near}</div>` : ''}${h.acc ? `<div class="btns"><a class="tg" href="https://www.threads.com/@${h.acc}" target="_blank">Открыть в Threads · @${h.acc}</a></div>` : ''}${h.mine ? `<div class="acc">✦ Моё место — снимал сам</div><div class="btns"><a class="tg" href="${h.bot}" target="_blank">Забронировать</a><a class="tg" href="${h.video}" target="_blank">▶ Видео обзор</a></div><div class="btns"><a class="gold" href="https://t.me/atmosfera_tishiny_bot?startapp" target="_blank">% Горящие даты</a></div>` : ''}`;
   document.getElementById('sheet').classList.add('open');
   map.flyTo(h.p, Math.max(map.getZoom(), 3), { duration: .6 });
 }
-function closeSheet() { document.getElementById('sheet').classList.remove('open'); if (selected) selected._icon.classList.remove('sel'); selected = null; }
+function closeSheet() { document.getElementById('sheet').classList.remove('open'); if (selected) selected._icon.classList.remove('sel'); selected = null; maybeSub(); }
 const zc = () => { const z = map.getZoom(), c = document.getElementById('map'); c.classList.toggle('z2', z >= 2.25); c.classList.toggle('z3', z >= 3.25); c.classList.toggle('z4', z >= 4.25);
   if (z >= 3 && !map.hasLayer(roadLayers[4])) roadLayers[4].addTo(map); if (z < 3 && map.hasLayer(roadLayers[4])) map.removeLayer(roadLayers[4]); };
 map.on('zoomend', zc); map.on('zoomend moveend', declutter);
 map.fitBounds(L.latLngBounds(HOUSES.map(h => h.p)).pad(0.08)); zc(); declutter();
-if (location.hash.length > 1) { const [n, z] = decodeURIComponent(location.hash.slice(1)).split('@'); const t = HOUSES.find(x => x.n === n); if (t) { map.setView(t.p, +z || 3); const mk = Object.values(map._layers).find(l => l.getLatLng && l.options.icon && l.options.icon.options.className.startsWith('hs') && l.getLatLng().equals(L.latLng(t.p))); if (mk) open(t, mk); } }
+const startBani = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param === 'bani';
+// отдельная карта бань: без домов, свой заголовок, кнопка «к домам»
+if (startBani || decodeURIComponent(location.hash) === '#бани' || /[?&]bani\b/.test(location.search)) {
+  document.title = 'Бани Петербурга · Атмосфера тишины';
+  document.querySelector('.top h1').textContent = 'Бани Петербурга';
+  document.querySelector('.top p').textContent = 'Бани, которые советуют гости в Threads';
+  map.eachLayer(l => { if (l.options && l.options.icon && /^hs(?! bn)/.test(l.options.icon.options.className)) map.removeLayer(l); });
+  const ch = document.querySelector('.chips'); ch.querySelector('button.on').remove(); document.getElementById('bnchip').remove();
+  const back = document.createElement('button'); back.textContent = '🏡 Карта домов'; back.onclick = () => { location.href = location.pathname; }; ch.prepend(back);
+  setBani(true); map.fitBounds(L.latLngBounds(BANI.map(h => h.p)).pad(0.15));
+} else if (location.hash.length > 1) { const [n, z] = decodeURIComponent(location.hash.slice(1)).split('@'); const t = HOUSES.find(x => x.n === n); if (t) { map.setView(t.p, +z || 3); const mk = Object.values(map._layers).find(l => l.getLatLng && l.options.icon && l.options.icon.options.className.startsWith('hs') && l.getLatLng().equals(L.latLng(t.p))); if (mk) open(t, mk); } }
 </script></body></html>
