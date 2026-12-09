@@ -89,7 +89,7 @@ html,body{margin:0;height:100%;background:#070c11;font-family:Inter,system-ui,sa
 </style></head><body>
 <div id="map"></div>
 <div class="top"><a class="subbtn" href="https://t.me/atmosferatishiny" target="_blank">🔔 Подписаться</a><h1>Атмосфера тишины</h1><p>Дома в Подмосковье, которые советуют гости в Threads</p>
-<div class="chips"><button class="on">🏡 Дома</button><button id="bnchip">♨ Бани</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button disabled>🏍 Снегоходы</button></div></div>
+<div class="chips"><button class="on">🏡 Дома</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button disabled>🏍 Снегоходы</button></div></div>
 <div class="sub" id="sub"><b>Понравилась карта?</b><p>Подпишитесь, чтобы не потерять её. В канале — новые дома на карте и свободные даты со скидкой.</p><div class="btns"><a class="gold" href="https://t.me/atmosferatishiny" target="_blank" onclick="subDone()">🔔 Подписаться</a><a class="later" href="#" onclick="event.preventDefault();event.stopPropagation();subDone()">Позже</a></div></div>
 <div class="sheet" id="sheet"><button class="close" onclick="closeSheet()">×</button><div class="grab"></div><div id="sc"></div></div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script><script src="leaflet.js"></script><script src="data.js"></script>
@@ -154,7 +154,7 @@ function declutterBani() { if (!map.hasLayer(baniLayer)) return; const shown = [
     const hit = shown.some(o => r.left < o.right + 4 && r.right > o.left - 4 && r.top < o.bottom + 2 && r.bottom > o.top - 2); if (hit) b.style.visibility = 'hidden'; else shown.push(r); } }
 map.on('zoomend moveend', () => setTimeout(declutterBani, 0));
 function setBani(on) { const c = document.getElementById('bnchip'); if (c) c.classList.toggle('on', on); on ? baniLayer.addTo(map) : map.removeLayer(baniLayer); setTimeout(declutterBani, 50); }
-document.getElementById('bnchip').onclick = () => setBani(!map.hasLayer(baniLayer));
+
 const houseM = [];
 HOUSES.forEach(h => {
   const el = L.divIcon({ className: 'hs' + (h.mine ? ' mine' : '') + (h.img ? '' : ' dot'), html: `<div class="g"></div><div class="c" style="${h.img ? `background-image:url('${h.img}')` : ''}"></div>${h.mine ? '<div class="pct">%</div>' : ''}<b>${h.n}</b>`, iconSize: [0, 0] });
@@ -183,7 +183,7 @@ if (startBani || decodeURIComponent(location.hash) === '#бани' || /[?&]bani
   document.querySelector('.top p').textContent = 'Бани Москвы и Подмосковья, которые советуют гости в Threads';
   map.eachLayer(l => { if (l.options && l.options.icon && /^hs(?! bn)/.test(l.options.icon.options.className)) map.removeLayer(l); });
   houseM.length = 0;
-  const ch = document.querySelector('.chips'); ch.querySelector('button.on').remove(); document.getElementById('bnchip').remove();
+  const ch = document.querySelector('.chips'); ch.querySelector('button.on').remove(); const bc = document.getElementById("bnchip"); if (bc) bc.remove();
   const back = document.createElement('button'); back.textContent = '🏡 Карта домов'; back.onclick = () => { location.href = location.pathname; }; ch.prepend(back);
   setBani(true); map.fitBounds(L.latLngBounds(BANI.map(h => h.p)).pad(0.1), { paddingTopLeft: [8, document.querySelector(".top").offsetHeight + 8], paddingBottomRight: [8, 8] });
 } else if (location.hash.length > 1) { const [n, z] = decodeURIComponent(location.hash.slice(1)).split('@'); const t = HOUSES.find(x => x.n === n); if (t) { map.setView(t.p, +z || 3); const mk = Object.values(map._layers).find(l => l.getLatLng && l.options.icon && l.options.icon.options.className.startsWith('hs') && l.getLatLng().equals(L.latLng(t.p))); if (mk) open(t, mk); } }
