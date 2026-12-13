@@ -157,13 +157,13 @@ map.on('zoomend', zc); map.on('zoomend moveend', declutter);
 map.fitBounds(L.latLngBounds(HOUSES.map(h => h.p)).pad(0.08)); zc(); declutter();
 const startBani = TG && TG.initDataUnsafe && TG.initDataUnsafe.start_param === 'bani';
 // отдельная карта бань: без домов, свой заголовок, кнопка «к домам»
-if (startBani || decodeURIComponent(location.hash) === '#бани' || /[?&]bani\b/.test(location.search)) {
+if (window.ONLY_BANI || startBani || decodeURIComponent(location.hash) === '#бани' || /[?&]bani\b/.test(location.search)) {
   document.title = 'Бани Петербурга · Атмосфера тишины';
   document.querySelector('.top h1').textContent = 'Бани Петербурга';
   document.querySelector('.top p').textContent = 'Бани, которые советуют гости в Threads';
   map.eachLayer(l => { if (l.options && l.options.icon && /^hs(?! bn)/.test(l.options.icon.options.className)) map.removeLayer(l); });
   const ch = document.querySelector('.chips'); ch.querySelector('button.on').remove(); const bc = document.getElementById("bnchip"); if (bc) bc.remove();
-  const back = document.createElement('button'); back.textContent = '🏡 Карта домов'; back.onclick = () => { location.href = location.pathname; }; ch.prepend(back);
+  if (window.ONLY_BANI) ch.remove(); else { const back = document.createElement('button'); back.textContent = '🏡 Карта домов'; back.onclick = () => { location.href = location.pathname; }; ch.prepend(back); }
   setBani(true); map.fitBounds(L.latLngBounds(BANI.map(h => h.p)).pad(0.15));
 } else if (location.hash.length > 1) { const [n, z] = decodeURIComponent(location.hash.slice(1)).split('@'); const t = HOUSES.find(x => x.n === n); if (t) { map.setView(t.p, +z || 3); const mk = Object.values(map._layers).find(l => l.getLatLng && l.options.icon && l.options.icon.options.className.startsWith('hs') && l.getLatLng().equals(L.latLng(t.p))); if (mk) open(t, mk); } }
 </script></body></html>
