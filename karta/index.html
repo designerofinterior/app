@@ -63,7 +63,7 @@ html,body{margin:0;height:100%;background:#070c11;font-family:Inter,system-ui,sa
 .poi.ski i{border-color:#9cc3d6;background:#1c2a33e6}.poi.horse i{border-color:#c9a27a}.poi.shop i{left:-9px;top:-9px;width:18px;height:18px;font-size:10px;border-color:#6d7d74;opacity:.9}
 .poi span{position:absolute;left:15px;top:-7px;white-space:nowrap;font:500 10.5px Inter,system-ui;color:#cfe3ea;text-shadow:0 0 3px #0a110f,0 0 3px #0a110f;display:none;pointer-events:none}
 .poi.horse span{color:#ecd3b5}.poi.shop span{color:#b9c4bd}
-#map.z3 .poi.ski span,#map.z3 .poi.horse span,#map.z4 .poi.shop span{display:block}
+#map.z3 .poi.ski span,.poi.snow span,#map.z3 .poi.horse span,#map.z4 .poi.shop span{display:block}
 .near{font-size:12.5px;margin-top:8px;color:#cfe3ea}
 .poi.sight i{border-color:#ffd99a;background:#2a2418e6;font-size:14px}.poi.sight span{color:#ffe2a8;font-weight:600}
 #map.z2 .poi.sight span{display:block}
@@ -86,7 +86,7 @@ html,body{margin:0;height:100%;background:#070c11;font-family:Inter,system-ui,sa
 </style></head><body>
 <div id="map"></div>
 <div class="top"><a class="subbtn" href="https://t.me/atmosferatishiny" target="_blank">🔔 Подписаться</a><h1>Атмосфера тишины</h1><p>Дома под Петербургом, которые советуют гости в Threads</p>
-<div class="chips"><button class="on">🏡 Дома</button><button data-l="sight">🏞 Красивые места</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button disabled>🏍 Снегоходы</button></div></div>
+<div class="chips"><button class="on">🏡 Дома</button><button data-l="sight">🏞 Красивые места</button><button data-l="ski">⛷ Склоны</button><button data-l="horse">🐴 Конюшни</button><button data-l="shop">🛒 Магазины</button><button data-l="snow">🏍 Снегоходы и квадрики</button></div></div>
 <div class="sub" id="sub"><b>Понравилась карта?</b><p>Подпишитесь, чтобы не потерять её. В канале — новые дома на карте и свободные даты со скидкой.</p><div class="btns"><a class="gold" href="https://t.me/atmosferatishiny" target="_blank" onclick="subDone()">🔔 Подписаться</a><a class="later" href="#" onclick="event.preventDefault();event.stopPropagation();subDone()">Позже</a></div></div>
 <div class="sheet" id="sheet"><button class="close" onclick="closeSheet()">×</button><div class="grab"></div><div id="sc"></div></div>
 <script src="https://telegram.org/js/telegram-web-app.js"></script><script src="leaflet.js"></script><script src="data.js"></script>
@@ -106,20 +106,20 @@ const townM = TOWNS.map(([a, b, n, r]) => ({ r, n, m: L.marker([a, b], { icon: L
 function declutter() { const z = map.getZoom(), boxes = HOUSES.map(h => { const p = map.latLngToContainerPoint(h.p), r = h.mine ? 27 : 18; return [p.x - r, p.y - r, p.x + r, p.y + r + (z >= 3 ? 14 : 0)]; }).concat(HOUSES.filter(h => h.mine).map(h => { const p = map.latLngToContainerPoint(h.p); return [p.x + 12, p.y - 48, p.x + 48, p.y - 12]; })); for (const t of townM) { const sp = t.m._icon && t.m._icon.querySelector('span'); if (!sp) continue; const vis = t.r >= 4 || (t.r === 2 && z >= 3.25) || (t.r === 1 && z >= 4.25); if (!vis) { sp.style.visibility = 'hidden'; continue; } const p = map.latLngToContainerPoint(t.m.getLatLng()); const w = t.n.length * (t.r >= 4 ? 5.25 : 4.2) + 8, bx = [p.x, p.y - 7, p.x + w, p.y + 7]; const hit = boxes.some(o => !(bx[2] < o[0] || bx[0] > o[2] || bx[3] < o[1] || bx[1] > o[3])); sp.style.visibility = hit ? 'hidden' : 'visible'; if (!hit) boxes.push(bx); } }
 // активности: склоны, конюшни (всегда), магазины (только вблизи)
 POI.sight = SIGHTS;
-const POI_ICON = { sight: '🏞', ski: '⛷', horse: '🐴', shop: '🛒' }, POI_NAME = { sight: 'Красивое место', ski: 'Склон', horse: 'Конюшня', shop: 'Магазин' };
+const POI_ICON = { sight: '🏞', ski: '⛷', horse: '🐴', shop: '🛒', snow: '🏍' }, POI_NAME = { sight: 'Красивое место', ski: 'Склон', horse: 'Конюшня', shop: 'Магазин', snow: 'Прокат' };
 const poiLayers = {};
 for (const k in POI) {
-  poiLayers[k] = L.layerGroup(POI[k].map(([a, b, n, d]) => L.marker([a, b], { icon: L.divIcon({ className: 'poi ' + k, html: `<i>${POI_ICON[k]}</i><span>${n}</span>`, iconSize: [0, 0] }), keyboard: false })
-    .on('click', () => openPoi(k, n, [a, b], d))));
+  poiLayers[k] = L.layerGroup(POI[k].map(([a, b, n, d, acc]) => L.marker([a, b], { icon: L.divIcon({ className: 'poi ' + k, html: `<i>${POI_ICON[k]}</i><span>${n}</span>`, iconSize: [0, 0] }), keyboard: false })
+    .on('click', () => openPoi(k, n, [a, b], d, acc))));
   
 }
-const poiOn = { sight: false, ski: false, horse: false, shop: false };
+const poiOn = { sight: false, ski: false, horse: false, shop: false, snow: false };
 function syncPoi() { const z = map.getZoom(); for (const k in poiLayers) { const want = poiOn[k] && (k !== 'shop' || z >= 3.75); if (want && !map.hasLayer(poiLayers[k])) poiLayers[k].addTo(map); if (!want && map.hasLayer(poiLayers[k])) map.removeLayer(poiLayers[k]); } }
 document.querySelectorAll('.chips button[data-l]').forEach(b => b.onclick = () => { const k = b.dataset.l; poiOn[k] = !poiOn[k]; b.classList.toggle('on', poiOn[k]); syncPoi(); });
 map.on('zoomend', syncPoi);
-function openPoi(k, n, p, d) {
+function openPoi(k, n, p, d, acc) {
   if (selected) selected._icon.classList.remove('sel'); selected = null;
-  document.getElementById('sc').innerHTML = `<div class="row"><div class="ph poiph">${POI_ICON[k]}</div><div><b>${n}</b><em>${d || POI_NAME[k] + ' · OpenStreetMap'}</em></div></div>`;
+  document.getElementById('sc').innerHTML = `<div class="row"><div class="ph poiph">${POI_ICON[k]}</div><div><b>${n}</b><em>${d || POI_NAME[k] + ' · OpenStreetMap'}</em></div></div>${acc ? `<div class="btns"><a class="tg" href="https://www.threads.com/@${acc}" target="_blank">Открыть в Threads · @${acc}</a></div>` : ''}`;
   document.getElementById('sheet').classList.add('open');
 }
 let selected = null;
