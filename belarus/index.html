@@ -187,6 +187,6 @@ if (window.ONLY_BANI || startBani || decodeURIComponent(location.hash) === '#б�
   houseM.length = 0;
   const ch = document.querySelector('.chips'); ch.querySelector('button.on').remove(); const bc = document.getElementById("bnchip"); if (bc) bc.remove();
   if (window.ONLY_BANI) ch.remove(); else { const back = document.createElement('button'); back.textContent = '🏡 Карта домов'; back.onclick = () => { location.href = location.pathname; }; ch.prepend(back); }
-  setBani(true); map.fitBounds(L.latLngBounds(BANI.filter(h => h.n !== 'Баня Manor').map(h => h.p)).pad(0.12), { paddingTopLeft: [8, document.querySelector(".top").offsetHeight + 8], paddingBottomRight: [8, 8] });
+  setBani(true); map.fitBounds(L.latLngBounds(BANI.filter(h => !['Баня Manor', 'Laznya 59'].includes(h.n)).map(h => h.p)).pad(0.12), { paddingTopLeft: [8, document.querySelector(".top").offsetHeight + 8], paddingBottomRight: [8, 8] });
 } else if (location.hash.length > 1) { const [n, z] = decodeURIComponent(location.hash.slice(1)).split('@'); const t = HOUSES.find(x => x.n === n); if (t) { map.setView(t.p, +z || 3); const mk = Object.values(map._layers).find(l => l.getLatLng && l.options.icon && l.options.icon.options.className.startsWith('hs') && l.getLatLng().equals(L.latLng(t.p))); if (mk) open(t, mk); } }
 </script></body></html>
